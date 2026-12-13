@@ -38,6 +38,19 @@
 
         <div id="moves"></div>
 
+        <div id="eval-graph" hidden>
+          <svg aria-hidden="true">
+            <svg id="graph-areas" preserveAspectRatio="none">
+              <path id="graph-black"></path>
+              <path id="graph-white"></path>
+            </svg>
+            <line x2="100%" y1="50%" y2="50%"></line>
+            <g id="graph-grades"></g>
+          </svg>
+          <input id="graph-position" type="range" min="0" aria-label="Game evaluation by move" />
+          <span id="graph-tip" hidden></span>
+        </div>
+
         <nav id="controls">
           <button id="first" title="First position (Up)">⏮</button>
           <button id="prev" title="Previous move (Left)">◀</button>

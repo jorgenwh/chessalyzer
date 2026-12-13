@@ -10,6 +10,7 @@ const LINE_COUNT = 3; // the best move and the two next best moves
 const PV_LENGTH = 8; // moves shown for each engine line
 const MIN_MOVES_FOR_RATING = 5; // no rating estimate for a player with fewer moves
 const HOST_ORIGIN = 'https://www.chess.com'; // the page that shows this page in a frame
+const GRAPH_GRADES = new Set(['brilliant', 'great', 'mistake', 'miss', 'blunder']);
 
 // The arrows of the engine moves, as on lichess. The best move has a blue arrow.
 // Each other move has a grey arrow, which is thinner if the move gives a smaller
@@ -26,6 +27,8 @@ const movesEl = document.getElementById('moves');
 const evalBarEl = document.getElementById('eval-bar');
 const evalFillEl = document.getElementById('eval-fill');
 const evalLabelEl = document.getElementById('eval-label');
+const graphPositionEl = document.getElementById('graph-position');
+const graphTipEl = document.getElementById('graph-tip');
 const engineNameEl = document.getElementById('engine-name');
 const engineProgressEl = document.getElementById('engine-progress');
 const engineLinesEl = document.getElementById('engine-lines');
@@ -46,6 +49,7 @@ let variationEl = null;
 let ground = null; // the board
 let searchers = []; // one for each engine: { engine, node, startedAt, wake }
 let hoveredLine = -1; // the engine line under the pointer, or -1
+let graphHover = null; // the position under the pointer on the graph
 
 const embedded = window.parent !== window; // true if chess.com shows this page in a frame
 
@@ -86,8 +90,9 @@ async function init() {
 
   renderGameInfo(chess.getHeaders());
   renderMoveList();
-  goTo({ main: mainline.length - 1 });
+  initGraph();
   startEngines();
+  goTo({ main: mainline.length - 1 });
 }
 
 function makeNode(fen, move, parent) {
@@ -149,9 +154,9 @@ function renderGameInfo(headers) {
     return row;
   });
   document.getElementById('players').replaceChildren(...rows);
-  document.getElementById('result').textContent = [headers.Result, headers.Termination]
-    .filter(Boolean)
-    .join(' · ');
+  const result = document.getElementById('result');
+  result.textContent = [headers.Result, headers.Termination].filter(Boolean).join(' · ');
+  result.title = result.textContent;
   document.title = `${headers.White ?? 'White'} vs ${headers.Black ?? 'Black'} · Chessalyzer`;
 }
 
@@ -301,10 +306,13 @@ function renderPosition() {
   for (const item of [...mainline, ...(variation?.nodes ?? [])]) {
     item.button?.classList.toggle('current', item === node);
   }
+  // For a variation, keep the marker at the move where it starts.
+  graphPositionEl.value = cursor.main;
+  renderGraphLabels();
+  renderAnalysis();
+
   if (node.button) node.button.scrollIntoView({ block: 'nearest' });
   else movesEl.scrollTop = 0;
-
-  renderAnalysis();
 }
 
 // ---------- Moves on the board ----------
@@ -468,6 +476,7 @@ function afterSearch(node) {
   const shown = shownNode();
   const gradeBefore = shown.grade;
   updateGrades();
+  if (node.result.complete && mainline.includes(node)) renderGraph();
 
   if (node === shown || node === shown.parent || shown.grade !== gradeBefore) renderAnalysis();
   else renderStatus(shown.result);
@@ -512,6 +521,92 @@ function renderVerdict(node) {
   const best = sanOf(node.parent.fen, node.parent.result.lines[0].pv[0]);
   if (best && best !== node.move.san) text.append(' Best was ', el('b', '', best), '.');
   verdictEl.append(badge, text);
+}
+
+// ---------- Game evaluation ----------
+
+function initGraph() {
+  const last = mainline.length - 1;
+  if (!last) return;
+  document.getElementById('eval-graph').hidden = false;
+  document.getElementById('graph-areas').setAttribute('viewBox', `0 0 ${last} 100`);
+  graphPositionEl.max = last;
+  graphPositionEl.addEventListener('input', () => goTo({ main: graphPositionEl.valueAsNumber }));
+  // Clicking the start of the variation does not change the slider value.
+  graphPositionEl.addEventListener('click', () => {
+    if (cursor.extra) goTo({ main: cursor.main });
+  });
+
+  // The center of the slider thumb stays half a thumb width from either end.
+  const thumb = parseFloat(getComputedStyle(graphPositionEl).getPropertyValue('--thumb-width'));
+  graphPositionEl.addEventListener('pointermove', (event) => {
+    const fraction = (event.offsetX - thumb / 2) / (graphPositionEl.clientWidth - thumb);
+    const index = clamp(Math.round(last * fraction), 0, last);
+    if (index === graphHover) return;
+    graphHover = index;
+    graphTipEl.hidden = false;
+    graphTipEl.style.left = `clamp(80px, ${100 * graphHover / last}%, 100% - 80px)`;
+    graphTipEl.textContent = graphLabel(graphHover);
+  });
+  graphPositionEl.addEventListener('pointerleave', () => {
+    graphHover = null;
+    graphTipEl.hidden = true;
+  });
+  renderGraph();
+}
+
+function graphLabel(index) {
+  const { move, result, grade } = mainline[index];
+  const name = move
+    ? `${move.before.split(' ')[5]}${move.color === 'w' ? '.' : '…'} ${move.san}`
+    : 'Start';
+  if (!result?.complete) return `${name} · Pending`;
+  const score = result.end ?? formatScore(scoreOf(result), { digits: 2, sign: true });
+  const label = GRAPH_GRADES.has(grade) ? ` · ${GRADES[grade].label}` : '';
+  return `${name} · ${score}${label}`;
+}
+
+function renderGraphLabels() {
+  graphPositionEl.setAttribute('aria-valuetext', graphLabel(cursor.main));
+  if (graphHover !== null) graphTipEl.textContent = graphLabel(graphHover);
+}
+
+function renderGraph() {
+  // Searches can finish out of order. Draw each run of known scores separately.
+  const last = mainline.length - 1;
+  let black = '';
+  let white = '';
+  let line = '';
+  let start;
+  const dots = [];
+  mainline.forEach(({ result, grade }, i) => {
+    if (!result?.complete) return;
+    const y = 100 - whiteShare(scoreOf(result));
+    if (!line) {
+      start = Math.max(0, i - 0.5);
+      line = `M${start} ${y}`;
+    }
+    line += `L${i} ${y}`;
+    if (!mainline[i + 1]?.result?.complete) {
+      const end = Math.min(last, i + 0.5);
+      black += `M${start} 0H${end}V100H${start}Z`;
+      white += `${line}H${end}V100H${start}Z`;
+      line = '';
+    }
+    if (GRAPH_GRADES.has(grade)) {
+      const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      // Keep the full dot visible even at checkmate and at the last move.
+      dot.style.cx = `clamp(4px, ${100 * i / last}%, 100% - 4px)`;
+      dot.style.cy = `clamp(4px, ${y}%, 100% - 4px)`;
+      dot.setAttribute('r', 3.5);
+      dot.setAttribute('fill', GRADES[grade].color);
+      dots.push(dot);
+    }
+  });
+  document.getElementById('graph-black').setAttribute('d', black);
+  document.getElementById('graph-white').setAttribute('d', white);
+  document.getElementById('graph-grades').replaceChildren(...dots);
+  renderGraphLabels();
 }
 
 // ---------- Analysis of the shown position ----------

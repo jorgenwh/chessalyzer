@@ -192,6 +192,7 @@ body {
 /* Side panel */
 
 #panel {
+  container-type: size;
   display: flex;
   flex-direction: column;
   flex: 1;
@@ -261,6 +262,8 @@ body {
 /* Engine lines */
 
 #engine {
+  --line-height: 28px;
+  --line-padding: 8px;
   border-bottom: 1px solid var(--border);
 }
 
@@ -274,17 +277,17 @@ body {
 
 #engine-lines {
   margin: 0;
-  padding: 0 8px 8px;
+  padding: 0 8px var(--line-padding);
   list-style: none;
   /* Room for three lines, so that the move list does not jump. */
-  min-height: 92px;
+  min-height: calc(3 * var(--line-height) + var(--line-padding));
 }
 
 #engine-lines li {
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 28px;
+  height: var(--line-height);
   padding: 0 6px;
 }
 
@@ -458,11 +461,81 @@ body {
   color: var(--text);
 }
 
+/* Game evaluation */
+
+#eval-graph {
+  position: relative;
+  flex: none;
+  height: clamp(32px, 25cqh - 75px, 76px);
+  margin: 8px 8px 0;
+}
+
+#eval-graph > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--bg);
+}
+
+#graph-black {
+  fill: var(--eval-black);
+}
+
+#graph-white {
+  fill: var(--eval-white);
+}
+
+#eval-graph line {
+  stroke: #999;
+  stroke-opacity: 0.65;
+}
+
+#graph-grades {
+  stroke: rgb(0 0 0 / 0.35);
+}
+
+#graph-position {
+  --thumb-width: 3px;
+  appearance: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+#graph-position::-webkit-slider-thumb {
+  appearance: none;
+  width: var(--thumb-width);
+  height: 100%;
+  background: var(--accent);
+}
+
+#graph-position::-webkit-slider-runnable-track {
+  height: 100%;
+}
+
+#graph-tip {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  transform: translateX(-50%);
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--eval-white);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
 #controls {
   display: flex;
   gap: 6px;
   padding: 8px;
-  border-top: 1px solid var(--border);
 }
 
 #controls button {
@@ -478,6 +551,43 @@ body {
 
 #controls button:hover {
   background: #4a4744;
+}
+
+/* Keep space for the move list on short boards. */
+@container (height < 440px) {
+  #game-info,
+  #controls {
+    padding-block: 4px;
+  }
+
+  .player {
+    line-height: 1.4;
+  }
+
+  #result {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  #engine {
+    --line-height: 23px;
+    --line-padding: 3px;
+  }
+
+  #verdict {
+    min-height: 30px;
+  }
+
+  #verdict,
+  #engine-status,
+  #controls button {
+    padding-block: 3px;
+  }
+
+  #eval-graph {
+    margin-top: 4px;
+  }
 }
 
 /* Board coordinates as on lichess: in the squares at the edge of the board,
