@@ -1,0 +1,531 @@
+:root {
+  color-scheme: dark;
+  --bg: #161512;
+  --panel: #262421;
+  --border: #3a3835;
+  --text: #dedcd9;
+  --muted: #999693;
+  --accent: #629924;
+  --eval-white: #f0f0f0;
+  --eval-black: #3d3b38;
+  /* Chessground draws sharp pieces only if the board size is a multiple of 8px. */
+  /* The page has a padding of 10px. The evaluation bar and the side panel need 372px or more. */
+  --board-size: round(down, min(100vh - 20px, 100vw - 372px), 8px);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  height: 100vh;
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.4 system-ui, sans-serif;
+}
+
+#app {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  height: 100%;
+  padding: 10px;
+}
+
+#app[hidden] {
+  display: none;
+}
+
+#notice {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 10;
+  margin: 0;
+  padding: 8px 16px;
+  background: #b3541e;
+  color: #fff;
+  text-align: center;
+  font-weight: 600;
+}
+
+#error {
+  padding: 48px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 16px;
+}
+
+/* Board */
+
+#board-wrap {
+  position: relative;
+  width: var(--board-size);
+  height: var(--board-size);
+  flex: none;
+}
+
+#board {
+  width: 100%;
+  height: 100%;
+}
+
+/* The choice of a piece for a pawn that gets to the last rank. */
+#promotion {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2%;
+  background: rgb(0 0 0 / 0.55);
+  border-radius: 4px;
+}
+
+#promotion[hidden] {
+  display: none;
+}
+
+#promotion button {
+  width: 14%;
+  aspect-ratio: 1;
+  padding: 1%;
+  border: 0;
+  border-radius: 8px;
+  background: #f0d9b5;
+  cursor: pointer;
+}
+
+#promotion button:hover {
+  background: #fff;
+}
+
+#promotion piece {
+  position: static;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* The colors of the lichess "brown" board. One tile of the image is 2 x 2 squares. */
+#board cg-board {
+  border-radius: 4px;
+  background-color: #f0d9b5;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 2 2' shape-rendering='crispEdges'%3E%3Cpath fill='%23b58863' d='M1 0h1v1H1zM0 1h1v1H0z'/%3E%3C/svg%3E");
+  background-size: 25% 25%;
+}
+
+#board square.last-move {
+  background-color: rgb(155 199 0 / 0.41);
+}
+
+#board square.check {
+  background: radial-gradient(
+    ellipse at center,
+    rgb(255 0 0) 0%,
+    rgb(231 0 0) 25%,
+    rgb(169 0 0 / 0) 89%,
+    rgb(158 0 0 / 0) 100%
+  );
+}
+
+/* Evaluation bar */
+
+#eval-bar {
+  position: relative;
+  width: 22px;
+  height: var(--board-size);
+  flex: none;
+  background: var(--eval-black);
+  border-radius: 4px;
+  overflow: hidden;
+  transition: opacity 0.2s;
+}
+
+#eval-bar.pending {
+  opacity: 0.35;
+}
+
+#eval-fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 50%;
+  background: var(--eval-white);
+  transition: height 0.3s ease;
+}
+
+#eval-bar.flipped #eval-fill {
+  top: 0;
+  bottom: auto;
+}
+
+#eval-label {
+  position: absolute;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+#eval-label.for-white {
+  color: var(--eval-black);
+}
+
+#eval-label.for-black {
+  color: var(--eval-white);
+}
+
+#eval-label.at-bottom {
+  bottom: 6px;
+}
+
+#eval-label.at-top {
+  top: 6px;
+}
+
+/* Side panel */
+
+#panel {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 300px;
+  max-width: 525px;
+  height: var(--board-size);
+  margin-left: 2px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+#game-info {
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.player {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  line-height: 1.7;
+}
+
+.player .side {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1px solid var(--muted);
+}
+
+.player.white .side {
+  background: var(--eval-white);
+}
+
+.player.black .side {
+  background: #000;
+}
+
+.player .name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.player .listed {
+  color: var(--muted);
+}
+
+/* The rating estimate, at the right side of the row. */
+.player .played-like {
+  flex: none;
+  margin-left: auto;
+  color: var(--accent);
+  font-weight: 600;
+  cursor: help;
+}
+
+#result {
+  margin-top: 4px;
+  color: var(--muted);
+}
+
+/* Engine lines */
+
+#engine {
+  border-bottom: 1px solid var(--border);
+}
+
+#engine-status {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 14px 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+#engine-lines {
+  margin: 0;
+  padding: 0 8px 8px;
+  list-style: none;
+  /* Room for three lines, so that the move list does not jump. */
+  min-height: 92px;
+}
+
+#engine-lines li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 6px;
+}
+
+/* The pointer on a line shows only the arrow of that line on the board. */
+#engine-lines li:hover {
+  border-radius: 4px;
+  background: rgb(255 255 255 / 0.07);
+}
+
+.score {
+  flex: none;
+  min-width: 52px;
+  padding: 2px 6px;
+  border-radius: 3px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.score.for-white {
+  background: var(--eval-white);
+  color: #1c1b19;
+}
+
+.score.for-black {
+  background: #1c1b19;
+  color: var(--eval-white);
+}
+
+.pv {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--muted);
+}
+
+.pv b {
+  color: var(--text);
+}
+
+.pv .number {
+  opacity: 0.7;
+}
+
+.played {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.engine-note {
+  color: var(--muted);
+}
+
+/* Move list */
+
+#moves {
+  flex: 1;
+  overflow-y: auto;
+  padding: 6px 0;
+}
+
+.move-row {
+  display: grid;
+  grid-template-columns: 44px 1fr 1fr;
+  align-items: center;
+  padding: 0 8px;
+}
+
+.move-row.alt {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.move-number {
+  color: var(--muted);
+}
+
+.move {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  justify-self: start;
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.move:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.move.current {
+  background: var(--accent);
+  color: #fff;
+}
+
+/* The badge of a move grade. */
+.badge {
+  display: inline-flex;
+  flex: none;
+  width: 15px;
+  height: 15px;
+}
+
+.badge:empty {
+  display: none;
+}
+
+.badge svg {
+  width: 100%;
+  height: 100%;
+}
+
+/* The grade of the move that gave the position on the board. */
+#verdict {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 6px 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+#verdict .badge {
+  width: 22px;
+  height: 22px;
+}
+
+/* The moves that the user played on the board. */
+.variation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 3px 8px 3px 30px;
+  padding: 2px 4px 2px 8px;
+  border-left: 3px solid var(--accent);
+  border-radius: 0 4px 4px 0;
+  background: rgb(255 255 255 / 0.07);
+}
+
+.variation .move {
+  padding: 2px 5px;
+}
+
+.variation .move-number {
+  margin-left: 3px;
+}
+
+.variation-remove {
+  margin-left: auto;
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 17px;
+  cursor: pointer;
+}
+
+.variation-remove:hover {
+  color: var(--text);
+}
+
+#controls {
+  display: flex;
+  gap: 6px;
+  padding: 8px;
+  border-top: 1px solid var(--border);
+}
+
+#controls button {
+  flex: 1;
+  padding: 6px 0;
+  border: 0;
+  border-radius: 4px;
+  background: #3a3835;
+  color: var(--text);
+  font-size: 16px;
+  cursor: pointer;
+}
+
+#controls button:hover {
+  background: #4a4744;
+}
+
+/* Board coordinates as on lichess: in the squares at the edge of the board,
+   each in the color of the other square color. */
+
+#board coords {
+  font-size: clamp(9px, calc(var(--board-size) / 75), 13px);
+  font-weight: 700;
+  opacity: 1;
+  text-transform: none;
+}
+
+#board coords.ranks {
+  top: 0;
+  right: 0;
+  left: auto;
+  width: 1.2em;
+  height: 100%;
+}
+
+#board coords.ranks coord {
+  transform: none;
+  padding-top: 2px;
+  text-align: center;
+}
+
+#board coords.files {
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: auto;
+  text-align: left;
+}
+
+#board coords.files coord {
+  padding: 0 0 2px 4px;
+}
+
+.orientation-white coords.ranks coord:nth-child(even),
+.orientation-white coords.files coord:nth-child(odd),
+.orientation-black coords.ranks coord:nth-child(odd),
+.orientation-black coords.files coord:nth-child(even) {
+  color: #f0d9b5;
+}
+
+.orientation-white coords.ranks coord:nth-child(odd),
+.orientation-white coords.files coord:nth-child(even),
+.orientation-black coords.ranks coord:nth-child(even),
+.orientation-black coords.files coord:nth-child(odd) {
+  color: #b58863;
+}

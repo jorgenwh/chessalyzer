@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Chessalyzer</title>
+    <link rel="stylesheet" href="../vendor/chessground/chessground.base.css" />
+    <link rel="stylesheet" href="../vendor/chessground/chessground.cburnett.css" />
+    <link rel="stylesheet" href="analysis.css" />
+  </head>
+  <body>
+    <main id="app" hidden>
+      <div id="eval-bar" class="pending" aria-label="Evaluation">
+        <div id="eval-fill"></div>
+        <span id="eval-label"></span>
+      </div>
+
+      <div id="board-wrap">
+        <div id="board"></div>
+        <!-- The pieces that a pawn can become. The class gives the piece pictures of the board. -->
+        <div id="promotion" class="cg-wrap" hidden></div>
+      </div>
+
+      <aside id="panel">
+        <header id="game-info">
+          <div id="players"></div>
+          <div id="result"></div>
+        </header>
+
+        <div id="verdict"></div>
+
+        <section id="engine">
+          <div id="engine-status">
+            <span id="engine-name"></span>
+            <span id="engine-progress"></span>
+          </div>
+          <ol id="engine-lines"></ol>
+        </section>
+
+        <div id="moves"></div>
+
+        <nav id="controls">
+          <button id="first" title="First position (Up)">⏮</button>
+          <button id="prev" title="Previous move (Left)">◀</button>
+          <button id="next" title="Next move (Right)">▶</button>
+          <button id="last" title="Last position (Down)">⏭</button>
+          <button id="flip" title="Flip board (F)">⇅</button>
+        </nav>
+      </aside>
+    </main>
+
+    <p id="error" hidden></p>
+    <p id="notice" hidden></p>
+
+    <script type="module" src="analysis.js"></script>
+  </body>
+</html>

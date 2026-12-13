@@ -1,0 +1,43 @@
+{
+  "manifest_version": 3,
+  "name": "Chessalyzer",
+  "version": "0.5.1",
+  "description": "Post-game analysis for chess.com games with Stockfish.",
+  "permissions": [
+    "storage"
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "analysis/analysis.html"
+      ],
+      "matches": [
+        "https://www.chess.com/*"
+      ]
+    }
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.chess.com/*"
+      ],
+      "js": [
+        "content/page.js"
+      ],
+      "world": "MAIN",
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://www.chess.com/*"
+      ],
+      "js": [
+        "content/overlay.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}
