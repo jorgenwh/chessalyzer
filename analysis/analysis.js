@@ -92,7 +92,7 @@ async function init() {
   renderMoveList();
   initGraph();
   startEngines();
-  goTo({ main: mainline.length - 1 });
+  goTo({ main: 0 });
 }
 
 function makeNode(fen, move, parent) {
